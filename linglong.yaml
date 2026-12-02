@@ -1,0 +1,100 @@
+version: "1"
+
+package:
+  id: brasero.linyaps
+  name: brasero
+  version: 3.12.3.0
+  kind: app
+  description: |
+    Brasero is a simple application to burn, copy and erase CD and DVD
+    media: audio, video or data. It features among other things:
+      * On-the-fly burning
+      * Multisession support
+      * On-the-fly conversion of music playlists in all formats supported by GStreamer
+
+command:
+  - /opt/apps/brasero.linyaps/files/bin/brasero
+
+base: org.deepin.base/25.2.2
+
+sources:
+  - kind: archive
+    url: https://share.cicd.getdeepin.org/ziggy-pool/linyaps-apps-packaging-CI/25M8.top500-init.stage-1.sysRepo/brasero_3.12.3.orig.tar.gz
+    digest: 7ca670dcc2929e45d01535c95943088f27e5c3ed4afe452b07c66c794a3bf628
+    name: brasero_3.12.3.orig.tar.gz
+  - kind: archive
+    url: https://share.cicd.getdeepin.org/ziggy-pool/linyaps-apps-packaging-CI/25M8.top500-init.stage-1.sysRepo/brasero_3.12.3-2.debian.tar.xz
+    digest: 9f99d7a1f989c87ecfaf18dabfca0de55e590295538815099b3e36452ea6ae9b
+    name: brasero_3.12.3-2.debian.tar.xz
+
+buildext:
+  apt:
+    build_depends:
+      - build-essential
+      - pkg-config
+      - gettext
+      - intltool
+      - desktop-file-utils
+      - libglib2.0-dev
+      - libgtk-3-dev
+      - libgstreamer1.0-dev
+      - libgstreamer-plugins-base1.0-dev
+      - libxml2-dev
+      - libnotify-dev
+      - libcanberra-dev
+      - libcanberra-gtk3-dev
+      - libburn-dev
+      - libisofs-dev
+      - libtotem-plparser-dev
+      - gobject-introspection
+      - libgirepository1.0-dev
+      - libsm-dev
+      - libice-dev
+      - itstool
+      - yelp-tools
+    depends:
+      - libnotify4
+      - libcanberra0
+      - libcanberra-gtk3-0
+      - libburn4
+      - libisofs6
+      - libtotem-plparser18
+      - gvfs
+      - gstreamer1.0-plugins-base
+      - gstreamer1.0-plugins-good
+
+build: |
+  set -e
+
+  SRC=/project/linglong/sources/brasero_3.12.3.orig.tar.gz/brasero-3.12.3
+  DEB=/project/linglong/sources/brasero_3.12.3-2.debian.tar.xz/debian
+
+  # Normalize in case the archive extracts directly (no top-level dir)
+  if [ ! -d "$SRC" ]; then
+    SRC=$(find /project/linglong/sources/brasero_3.12.3.orig.tar.gz -maxdepth 1 -type d -name 'brasero-*' | head -n1)
+  fi
+  cd "$SRC"
+
+  export BRASERO_PLUGIN_DIRECTORY=${PREFIX}/lib/${TRIPLET}/brasero3/plugins
+
+  ./configure \
+    --prefix=${PREFIX} \
+    --libdir=${PREFIX}/lib/${TRIPLET} \
+    --disable-cdrtools \
+    --disable-caches \
+    --disable-nautilus \
+    --disable-gtk-doc \
+    --disable-maintainer-mode \
+    --enable-introspection
+
+  make -j$(nproc)
+  make install
+
+  # Desktop integration: rename the desktop file to the linglong app id so
+  # the desktop environment matches the icon/Exec entry correctly.
+  if [ -f ${PREFIX}/share/applications/brasero.desktop ]; then
+    mv ${PREFIX}/share/applications/brasero.desktop ${PREFIX}/share/applications/brasero.linyaps.desktop
+  fi
+
+  echo "=== installed files ==="
+  find ${PREFIX} -maxdepth 6 \( -type f -o -type l \) | sort
